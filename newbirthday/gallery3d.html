@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>3D Gallery — Buggu & You</title>
+  <style>
+    html,body{height:100%; margin:0; font-family:Inter, Poppins, sans-serif; background:#08020a; color:#fff; overflow:hidden}
+    #container{width:100%;height:100%; position:relative}
+    #ui{position:absolute; left:16px; top:16px; z-index:40}
+    .ui-btn{background:rgba(255,255,255,0.06); border:1px solid rgba(255,255,255,0.06); padding:8px 12px; color:#fff; border-radius:10px; cursor:pointer; margin-right:8px}
+    #fallback{display:none; width:100%; height:100%; align-items:center; justify-content:center;}
+    .carousel3d{position:absolute; inset:0; display:flex; align-items:center; justify-content:center; gap:24px; perspective:1200px}
+    .card{width:320px; height:220px; border-radius:14px; overflow:hidden; box-shadow:0 30px 80px rgba(0,0,0,0.6); transform-style:preserve-3d; transition: transform 0.9s ease}
+    .card img{width:100%; height:100%; object-fit:cover; display:block; transform:translateZ(30px) scale(1)}
+    .caption{position:absolute; bottom:20px; left:20px; font-weight:600; text-shadow:0 6px 18px rgba(0,0,0,0.6)}
+    #zoom{position:absolute; inset:0; display:flex; align-items:center; justify-content:center; background:rgba(0,0,0,0.95); z-index:60; display:none}
+    #zoom img{max-width:90%; max-height:90%; border-radius:12px}
+    .close-zoom{position:absolute; top:18px; right:18px; font-size:28px; cursor:pointer; color:#fff}
+  </style>
+</head>
+<body>
+  <div id="container"></div>
+
+  <div id="ui">
+    <button class="ui-btn" id="backBtn">← Back</button>
+    <button class="ui-btn" id="autoRotate">Auto-rotate</button>
+    <button class="ui-btn" id="shuffle">Shuffle</button>
+  </div>
+
+  <!-- fallback CSS 3D carousel (shows if three.js fails) -->
+  <div id="fallback" style="display:none; align-items:center;">
+    <div class="carousel3d" id="carousel">
+      <!-- cards will be injected here -->
+    </div>
+  </div>
+
+  <div id="zoom">
+    <span class="close-zoom" onclick="closeZoom()">✖</span>
+    <img id="zoom-img" src="">
+  </div>
+
+  <!-- three.js from CDN. If blocked, code will detect and fallback. -->
+  <script src="https://unpkg.com/three@0.160.0/build/three.min.js"></script>
+  <script src="https://unpkg.com/three@0.160.0/examples/js/controls/OrbitControls.js"></script>
+
+  <script>
+    // CONFIG: list gallery images (put them inside images/gallery/)
+  const IMAGES = [
+  'imagecolletion/for3dimg1.jpg',
+  'imagecolletion/for3dimg2.jpg',
+  'imagecolletion/for3dimg3.jpg',
+  'imagecolletion/for3dimg4.jpg',
+  'imagecolletion/for3dimg5.jpg',
+  'imagecolletion/beautiful journey.jpg',
+  'imagecolletion/bugguandyoujaha.jpg',
+   'imagecolletion/hero.jpg',
+  'imagecolletion/Ouefirstdate.jpg',
+  'imagecolletion/for3dimg5.jpg',
+];
+
+    const container = document.getElementById('container');
+    const fallback = document.getElementById('fallback');
+
+    // try to detect three.js
+    const hasThree = typeof THREE !== 'undefined';
+
+    if(!hasThree){
+      // fallback: CSS 3D carousel
+      fallback.style.display = 'flex';
+      IMAGES.forEach((src, i)=>{
+        const card = document.createElement('div');
+        card.className = 'card';
+        card.style.transform = `rotateY(${(i - IMAGES.length/2) * 10}deg) translateZ(${Math.max(120 - Math.abs(i - IMAGES.length/2)*30, 40)}px)`;
+        const img = document.createElement('img'); img.src = src; card.appendChild(img);
+        const cap = document.createElement('div'); cap.className='caption'; cap.textContent = `Photo ${i+1}`; card.appendChild(cap);
+        card.onclick = ()=> openZoom(src);
+        document.getElementById('carousel').appendChild(card);
+      });
+      document.getElementById('backBtn').onclick = ()=> window.close();
+      document.getElementById('autoRotate').onclick = ()=> alert('Auto-rotate not available in fallback.');
+      document.getElementById('shuffle').onclick = ()=> location.reload();
+      throw new Error('no-three');
+    }
+
+    // MAIN: three.js 3D wall of photos
+    let scene, camera, renderer, controls, group, autoRotate = true;
+    initThree();
+    animate();
+
+    function initThree(){
+      scene = new THREE.Scene();
+      scene.background = new THREE.Color(0x06020a);
+
+      const w = container.clientWidth, h = container.clientHeight;
+      camera = new THREE.PerspectiveCamera(50, w/h, 0.1, 5000);
+      camera.position.set(0, 120, 600);
+
+      renderer = new THREE.WebGLRenderer({antialias:true, alpha:true});
+      renderer.setSize(w,h); renderer.setPixelRatio(window.devicePixelRatio);
+      container.appendChild(renderer.domElement);
+
+      // lights
+      const amb = new THREE.AmbientLight(0xffffff, 0.7); scene.add(amb);
+      const dir = new THREE.DirectionalLight(0xffffff, 0.6); dir.position.set(0,200,100); scene.add(dir);
+
+      // group of planes
+      group = new THREE.Group();
+      const loader = new THREE.TextureLoader();
+      const gap = 220;
+      const cols = Math.ceil(Math.sqrt(IMAGES.length));
+      const rows = Math.ceil(IMAGES.length / cols);
+
+      IMAGES.forEach((src, idx)=>{
+        const tex = loader.load(src, ()=> renderer.render(scene, camera));
+        tex.minFilter = THREE.LinearFilter;
+        const mat = new THREE.MeshStandardMaterial({map:tex, metalness:0.1, roughness:0.8});
+        const geo = new THREE.PlaneGeometry(200, 140, 1,1);
+        const mesh = new THREE.Mesh(geo, mat);
+        // arrange in a gentle arc
+        const col = idx % cols, row = Math.floor(idx/cols);
+        const x = (col - (cols-1)/2) * gap;
+        const y = (rows-1)/2* -120 + row * 120;
+        const z = -Math.abs((col - (cols-1)/2)) * 30 + Math.random()*40;
+        mesh.position.set(x, y, z);
+        // subtle rotation
+        mesh.rotation.y = (x / (cols*gap)) * 0.6 + (Math.random()-0.5)*0.12;
+        mesh.userData = { src };
+        mesh.cursor = 'pointer';
+
+        // click -> zoom
+        mesh.onClick = ()=> openZoom(mesh.userData.src);
+        group.add(mesh);
+      });
+
+      scene.add(group);
+
+      // raycaster for clicks
+      const raycaster = new THREE.Raycaster();
+      const mouse = new THREE.Vector2();
+      renderer.domElement.addEventListener('pointerdown', (e)=>{
+        const rect = renderer.domElement.getBoundingClientRect();
+        mouse.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+        mouse.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+        raycaster.setFromCamera(mouse, camera);
+        const hits = raycaster.intersectObjects(group.children);
+        if(hits.length){
+          const obj = hits[0].object;
+          openZoom(obj.userData.src);
+        }
+      });
+
+      // orbit controls
+      controls = new THREE.OrbitControls(camera, renderer.domElement);
+      controls.enableDamping = true;
+      controls.enablePan = true;
+      controls.autoRotate = autoRotate;
+      controls.autoRotateSpeed = 0.6;
+
+      // handle resize
+      window.addEventListener('resize', onResize);
+      document.getElementById('backBtn').onclick = ()=> window.close();
+      document.getElementById('autoRotate').onclick = ()=> { autoRotate = !autoRotate; controls.autoRotate = autoRotate; };
+      document.getElementById('shuffle').onclick = ()=> shuffleGroup();
+    }
+
+    function shuffleGroup(){
+      // random shuffle positions/rotations
+      group.children.forEach((m)=>{
+        m.position.x += (Math.random()-0.5) * 300;
+        m.position.y += (Math.random()-0.5) * 120;
+        m.rotation.y += (Math.random()-0.5) * 1.4;
+      });
+    }
+
+    function onResize(){
+      const w = container.clientWidth, h = container.clientHeight;
+      camera.aspect = w/h; camera.updateProjectionMatrix();
+      renderer.setSize(w,h);
+    }
+
+    function animate(){
+      requestAnimationFrame(animate);
+      // subtle breathing + parallax
+      group.rotation.y += 0.0008;
+      controls.update();
+      renderer.render(scene, camera);
+    }
+
+    // Zoom overlay handlers (works for both)
+    function openZoom(src){
+      document.getElementById('zoom-img').src = src;
+      document.getElementById('zoom').style.display = 'flex';
+    }
+    function closeZoom(){ document.getElementById('zoom').style.display = 'none'; }
+
+    // if any image fails, fallback show placeholder
+    window.addEventListener('error', (e)=> { /* ignore resource load errors for now */ });
+
+  </script>
+</body>
+</html>
