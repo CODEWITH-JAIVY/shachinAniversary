@@ -1,202 +1,464 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1" />
-  <title>3D Gallery — Buggu & You</title>
+  <title>Person Album</title>
+
   <style>
-    html,body{height:100%; margin:0; font-family:Inter, Poppins, sans-serif; background:#08020a; color:#fff; overflow:hidden}
-    #container{width:100%;height:100%; position:relative}
-    #ui{position:absolute; left:16px; top:16px; z-index:40}
-    .ui-btn{background:rgba(255,255,255,0.06); border:1px solid rgba(255,255,255,0.06); padding:8px 12px; color:#fff; border-radius:10px; cursor:pointer; margin-right:8px}
-    #fallback{display:none; width:100%; height:100%; align-items:center; justify-content:center;}
-    .carousel3d{position:absolute; inset:0; display:flex; align-items:center; justify-content:center; gap:24px; perspective:1200px}
-    .card{width:320px; height:220px; border-radius:14px; overflow:hidden; box-shadow:0 30px 80px rgba(0,0,0,0.6); transform-style:preserve-3d; transition: transform 0.9s ease}
-    .card img{width:100%; height:100%; object-fit:cover; display:block; transform:translateZ(30px) scale(1)}
-    .caption{position:absolute; bottom:20px; left:20px; font-weight:600; text-shadow:0 6px 18px rgba(0,0,0,0.6)}
-    #zoom{position:absolute; inset:0; display:flex; align-items:center; justify-content:center; background:rgba(0,0,0,0.95); z-index:60; display:none}
-    #zoom img{max-width:90%; max-height:90%; border-radius:12px}
-    .close-zoom{position:absolute; top:18px; right:18px; font-size:28px; cursor:pointer; color:#fff}
+    :root{
+      --bg:#0f1724;
+      --card:#0b1220;
+      --muted:#9aa6b2;
+      --accent:#6ee7b7;
+      --glass: rgba(255,255,255,0.03);
+      --radius:14px;
+      font-family: Inter, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial;
+    }
+    *{box-sizing:border-box}
+    body{
+      margin:0;
+      min-height:100vh;
+      background: linear-gradient(180deg,#071126 0%, #07162a 60%);
+      color: #e6eef6;
+      -webkit-font-smoothing:antialiased;
+      -moz-osx-font-smoothing:grayscale;
+      padding:28px;
+      display:flex;
+      align-items:flex-start;
+      justify-content:center;
+      gap:20px;
+      font-size:15px;
+      line-height:1.35;
+    }
+
+    .container{
+      width:100%;
+      max-width:1000px;
+      background: linear-gradient(180deg, rgba(255,255,255,0.02), rgba(255,255,255,0.01));
+      border-radius:18px;
+      box-shadow: 0 10px 30px rgba(2,6,23,0.6);
+      padding:22px;
+      border: 1px solid rgba(255,255,255,0.03);
+    }
+
+    .header{
+      display:flex;
+      gap:18px;
+      align-items:center;
+      margin-bottom:18px;
+    }
+
+    .avatar{
+      width:92px;
+      height:92px;
+      border-radius:12px;
+      background:linear-gradient(135deg,var(--accent),#4dd0e1);
+      display:flex;
+      align-items:center;
+      justify-content:center;
+      font-weight:700;
+      color:#022;
+      font-size:28px;
+      flex-shrink:0;
+      box-shadow:0 6px 18px rgba(0,0,0,0.5), inset 0 -6px 20px rgba(255,255,255,0.03);
+    }
+
+    .person-info{
+      flex:1;
+      min-width:0;
+    }
+
+    h1{
+      margin:0;
+      font-size:20px;
+      letter-spacing:0.2px;
+    }
+
+    .meta{
+      margin-top:6px;
+      color:var(--muted);
+      font-size:13px;
+    }
+
+    .cert{
+      display:inline-block;
+      margin-top:8px;
+      background:var(--glass);
+      padding:6px 10px;
+      border-radius:999px;
+      font-weight:600;
+      color:var(--accent);
+      border:1px solid rgba(110,231,183,0.12);
+      font-size:13px;
+    }
+
+    .album-title{
+      margin-top:16px;
+      margin-bottom:12px;
+      display:flex;
+      align-items:center;
+      justify-content:space-between;
+      gap:12px;
+    }
+
+    .album-title h2{
+      margin:0;
+      font-size:16px;
+      color:#dff6ef;
+    }
+
+    .album-grid{
+      display:grid;
+      grid-template-columns: repeat(auto-fill, minmax(150px,1fr));
+      gap:12px;
+    }
+
+    .thumb{
+      background:linear-gradient(180deg, rgba(255,255,255,0.015), rgba(255,255,255,0.01));
+      border-radius:12px;
+      overflow:hidden;
+      border:1px solid rgba(255,255,255,0.03);
+      cursor:pointer;
+      transition: transform .14s ease, box-shadow .14s ease;
+      display:flex;
+      flex-direction:column;
+      align-items:stretch;
+    }
+
+    .thumb:hover{
+      transform:translateY(-6px);
+      box-shadow:0 18px 30px rgba(3,6,23,0.6);
+    }
+
+    .thumb img{
+      display:block;
+      width:100%;
+      height:110px;
+      object-fit:cover;
+    }
+
+    .caption{
+      padding:10px;
+      font-size:13px;
+      color:var(--muted);
+      display:flex;
+      align-items:center;
+      justify-content:space-between;
+      gap:8px;
+    }
+
+    .caption .name{
+      white-space:nowrap;
+      overflow:hidden;
+      text-overflow:ellipsis;
+      color:#dfeff6;
+      font-weight:600;
+    }
+
+    /* Lightbox modal */
+    .modal{
+      position:fixed;
+      inset:0;
+      display:flex;
+      align-items:center;
+      justify-content:center;
+      background:rgba(3,6,14,0.7);
+      z-index:1200;
+      padding:18px;
+      opacity:0;
+      pointer-events:none;
+      transition:opacity .18s ease;
+    }
+    .modal.show{
+      opacity:1;
+      pointer-events:auto;
+    }
+
+    .modal-inner{
+      max-width:980px;
+      width:100%;
+      border-radius:14px;
+      overflow:hidden;
+      background:linear-gradient(180deg, rgba(12,18,28,0.96), rgba(8,12,20,0.96));
+      box-shadow:0 30px 60px rgba(0,0,0,0.6);
+      display:grid;
+      grid-template-columns: 1fr 320px;
+      gap:10px;
+    }
+
+    .modal-img{
+      background:#031018;
+      display:flex;
+      align-items:center;
+      justify-content:center;
+      min-height:320px;
+    }
+    .modal-img img{
+      max-width:100%;
+      max-height:80vh;
+      object-fit:contain;
+      display:block;
+    }
+
+    .modal-side{
+      padding:14px;
+      color:var(--muted);
+      display:flex;
+      flex-direction:column;
+      gap:12px;
+      min-height:0;
+    }
+
+    .close-btn{
+      margin-left:auto;
+      background:transparent;
+      border:none;
+      color:var(--muted);
+      font-size:20px;
+      cursor:pointer;
+    }
+
+    .controls{
+      display:flex;
+      gap:8px;
+      align-items:center;
+    }
+
+    .btn{
+      padding:8px 10px;
+      border-radius:10px;
+      border:1px solid rgba(255,255,255,0.03);
+      background:transparent;
+      color:var(--muted);
+      cursor:pointer;
+      font-weight:600;
+    }
+
+    .small{
+      font-size:13px;
+      color:#cfeee0;
+    }
+
+    @media (max-width:780px){
+      .modal-inner{ grid-template-columns: 1fr; }
+      .modal-side{ order:2; }
+      .avatar{ width:68px; height:68px; font-size:20px }
+    }
   </style>
 </head>
 <body>
-  <div id="container"></div>
+  <div class="container" role="main" aria-labelledby="title">
+    <div class="header" id="title">
+      <div class="avatar" id="avatar">JR</div>
+      <div class="person-info">
+        <h1 id="personName">Person Name</h1>
+        <div class="meta" id="personId">ID: —</div>
+        <div class="cert" id="personCert">Certificate</div>
+      </div>
+    </div>
 
-  <div id="ui">
-    <button class="ui-btn" id="backBtn">← Back</button>
-    <button class="ui-btn" id="autoRotate">Auto-rotate</button>
-    <button class="ui-btn" id="shuffle">Shuffle</button>
-  </div>
+    <div class="album-title">
+      <h2>Album</h2>
+      <div class="small" id="count">0 items</div>
+    </div>
 
-  <!-- fallback CSS 3D carousel (shows if three.js fails) -->
-  <div id="fallback" style="display:none; align-items:center;">
-    <div class="carousel3d" id="carousel">
-      <!-- cards will be injected here -->
+    <div class="album-grid" id="albumGrid" aria-live="polite">
+      <!-- Thumbnails will be injected here -->
     </div>
   </div>
 
-  <div id="zoom">
-    <span class="close-zoom" onclick="closeZoom()">✖</span>
-    <img id="zoom-img" src="">
+  <!-- Modal / Lightbox -->
+  <div class="modal" id="modal" aria-hidden="true">
+    <div class="modal-inner" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+      <div class="modal-img">
+        <img id="modalImage" alt="Album image" src="">
+      </div>
+      <div class="modal-side">
+        <div style="display:flex;align-items:center;gap:8px">
+          <div id="modalTitle" style="font-weight:700;color:#e9f9ef"></div>
+          <button class="close-btn" id="closeModal" title="Close">&times;</button>
+        </div>
+        <div id="modalMeta" style="font-size:13px;color:var(--muted)"></div>
+
+        <div class="controls" style="margin-top:auto">
+          <button class="btn" id="prevBtn">Prev</button>
+          <button class="btn" id="nextBtn">Next</button>
+          <button class="btn" id="downloadBtn">Download</button>
+        </div>
+      </div>
+    </div>
   </div>
 
-  <!-- three.js from CDN. If blocked, code will detect and fallback. -->
-  <script src="https://unpkg.com/three@0.160.0/build/three.min.js"></script>
-  <script src="https://unpkg.com/three@0.160.0/examples/js/controls/OrbitControls.js"></script>
-
   <script>
-    // CONFIG: list gallery images (put them inside images/gallery/)
-  const IMAGES = [
-  'imagecolletion/for3dimg1.jpg',
-  'imagecolletion/for3dimg2.jpg',
-  'imagecolletion/for3dimg3.jpg',
-  'imagecolletion/for3dimg4.jpg',
-  'imagecolletion/for3dimg5.jpg',
-  'imagecolletion/beautiful journey.jpg',
-  'imagecolletion/bugguandyoujaha.jpg',
-   'imagecolletion/hero.jpg',
-  'imagecolletion/Ouefirstdate.jpg',
-  'imagecolletion/for3dimg5.jpg',
-];
+    // Sample "Person" data (replace with your data or fetch dynamically)
+    const person = {
+     
+      person_Name: "Sachin & Aditi",
+      certy: "love journey",
+      // You can replace these URLs with your real image URLs (relative or absolute).
+list:  [
+  { name: "Beautiful Journey", url: "imagecolletion/beautiful journey.jpg" },
+  { name: "Forever Us", url: "imagecolletion/bugguandyou.jpg" },
+  { name: "Where Hearts Belong", url: "imagecolletion/Bugguandyoujaha.jpg" },
+  { name: "Whispers of Love I", url: "imagecolletion/for3dimg1.jpg" },
+  { name: "Whispers of Love II", url: "imagecolletion/for3dimg2.jpg" },
+  { name: "Whispers of Love III", url: "imagecolletion/for3dimg3.jpg" },
+  { name: "Whispers of Love IV", url: "imagecolletion/for3dimg4.jpg" },
+  { name: "Whispers of Love V", url: "imagecolletion/for3dimg5.jpg" },
+  { name: "Whispers of Love VI", url: "imagecolletion/for3dimg6.jpg" },
+  { name: "Whispers of Love VII", url: "imagecolletion/for3dimg7.jpg" },
+  { name: "Whispers of Love VIII", url: "imagecolletion/for3dimg8.jpg" },
+  { name: "Whispers of Love IX", url: "imagecolletion/for3dimg9.jpg" },
+  { name: "Whispers of Love X", url: "imagecolletion/for3dimg10.jpg" },
+  { name: "My Hero, My Heart", url: "imagecolletion/hero.jpg" },
+  { name: "Eternal Promise", url: "imagecolletion/iloveyou.jpg" },
+  
+  { name: "The Day We Met", url: "imagecolletion/Thedaywe.jpg" }
+]
 
-    const container = document.getElementById('container');
-    const fallback = document.getElementById('fallback');
 
-    // try to detect three.js
-    const hasThree = typeof THREE !== 'undefined';
 
-    if(!hasThree){
-      // fallback: CSS 3D carousel
-      fallback.style.display = 'flex';
-      IMAGES.forEach((src, i)=>{
-        const card = document.createElement('div');
-        card.className = 'card';
-        card.style.transform = `rotateY(${(i - IMAGES.length/2) * 10}deg) translateZ(${Math.max(120 - Math.abs(i - IMAGES.length/2)*30, 40)}px)`;
-        const img = document.createElement('img'); img.src = src; card.appendChild(img);
-        const cap = document.createElement('div'); cap.className='caption'; cap.textContent = `Photo ${i+1}`; card.appendChild(cap);
-        card.onclick = ()=> openZoom(src);
-        document.getElementById('carousel').appendChild(card);
-      });
-      document.getElementById('backBtn').onclick = ()=> window.close();
-      document.getElementById('autoRotate').onclick = ()=> alert('Auto-rotate not available in fallback.');
-      document.getElementById('shuffle').onclick = ()=> location.reload();
-      throw new Error('no-three');
+    };
+
+    // DOM refs
+    const albumGrid = document.getElementById('albumGrid');
+    const personNameEl = document.getElementById('personName');
+    const personIdEl = document.getElementById('personId');
+    const personCertEl = document.getElementById('personCert');
+    const avatarEl = document.getElementById('avatar');
+    const countEl = document.getElementById('count');
+
+    // Modal refs
+    const modal = document.getElementById('modal');
+    const modalImage = document.getElementById('modalImage');
+    const modalTitle = document.getElementById('modalTitle');
+    const modalMeta = document.getElementById('modalMeta');
+    const closeModal = document.getElementById('closeModal');
+    const prevBtn = document.getElementById('prevBtn');
+    const nextBtn = document.getElementById('nextBtn');
+    const downloadBtn = document.getElementById('downloadBtn');
+
+    // Render person info
+    function renderPerson(p){
+      personNameEl.textContent = p.person_Name;
+      personIdEl.textContent = "ID: " + p.person_Id;
+      personCertEl.textContent = p.certy || "—";
+      avatarEl.textContent = initials(p.person_Name);
+      countEl.textContent = (p.list && p.list.length) + " items";
     }
 
-    // MAIN: three.js 3D wall of photos
-    let scene, camera, renderer, controls, group, autoRotate = true;
-    initThree();
-    animate();
-
-    function initThree(){
-      scene = new THREE.Scene();
-      scene.background = new THREE.Color(0x06020a);
-
-      const w = container.clientWidth, h = container.clientHeight;
-      camera = new THREE.PerspectiveCamera(50, w/h, 0.1, 5000);
-      camera.position.set(0, 120, 600);
-
-      renderer = new THREE.WebGLRenderer({antialias:true, alpha:true});
-      renderer.setSize(w,h); renderer.setPixelRatio(window.devicePixelRatio);
-      container.appendChild(renderer.domElement);
-
-      // lights
-      const amb = new THREE.AmbientLight(0xffffff, 0.7); scene.add(amb);
-      const dir = new THREE.DirectionalLight(0xffffff, 0.6); dir.position.set(0,200,100); scene.add(dir);
-
-      // group of planes
-      group = new THREE.Group();
-      const loader = new THREE.TextureLoader();
-      const gap = 220;
-      const cols = Math.ceil(Math.sqrt(IMAGES.length));
-      const rows = Math.ceil(IMAGES.length / cols);
-
-      IMAGES.forEach((src, idx)=>{
-        const tex = loader.load(src, ()=> renderer.render(scene, camera));
-        tex.minFilter = THREE.LinearFilter;
-        const mat = new THREE.MeshStandardMaterial({map:tex, metalness:0.1, roughness:0.8});
-        const geo = new THREE.PlaneGeometry(200, 140, 1,1);
-        const mesh = new THREE.Mesh(geo, mat);
-        // arrange in a gentle arc
-        const col = idx % cols, row = Math.floor(idx/cols);
-        const x = (col - (cols-1)/2) * gap;
-        const y = (rows-1)/2* -120 + row * 120;
-        const z = -Math.abs((col - (cols-1)/2)) * 30 + Math.random()*40;
-        mesh.position.set(x, y, z);
-        // subtle rotation
-        mesh.rotation.y = (x / (cols*gap)) * 0.6 + (Math.random()-0.5)*0.12;
-        mesh.userData = { src };
-        mesh.cursor = 'pointer';
-
-        // click -> zoom
-        mesh.onClick = ()=> openZoom(mesh.userData.src);
-        group.add(mesh);
-      });
-
-      scene.add(group);
-
-      // raycaster for clicks
-      const raycaster = new THREE.Raycaster();
-      const mouse = new THREE.Vector2();
-      renderer.domElement.addEventListener('pointerdown', (e)=>{
-        const rect = renderer.domElement.getBoundingClientRect();
-        mouse.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
-        mouse.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
-        raycaster.setFromCamera(mouse, camera);
-        const hits = raycaster.intersectObjects(group.children);
-        if(hits.length){
-          const obj = hits[0].object;
-          openZoom(obj.userData.src);
-        }
-      });
-
-      // orbit controls
-      controls = new THREE.OrbitControls(camera, renderer.domElement);
-      controls.enableDamping = true;
-      controls.enablePan = true;
-      controls.autoRotate = autoRotate;
-      controls.autoRotateSpeed = 0.6;
-
-      // handle resize
-      window.addEventListener('resize', onResize);
-      document.getElementById('backBtn').onclick = ()=> window.close();
-      document.getElementById('autoRotate').onclick = ()=> { autoRotate = !autoRotate; controls.autoRotate = autoRotate; };
-      document.getElementById('shuffle').onclick = ()=> shuffleGroup();
+    function initials(name){
+      if(!name) return "P";
+      return name.split(" ").map(s=>s[0]||"").slice(0,2).join("").toUpperCase();
     }
 
-    function shuffleGroup(){
-      // random shuffle positions/rotations
-      group.children.forEach((m)=>{
-        m.position.x += (Math.random()-0.5) * 300;
-        m.position.y += (Math.random()-0.5) * 120;
-        m.rotation.y += (Math.random()-0.5) * 1.4;
+    // Render album thumbnails
+    let currentIndex = 0;
+    function renderAlbum(list){
+      albumGrid.innerHTML = "";
+      if(!list || list.length === 0){
+        albumGrid.innerHTML = "<div style='opacity:.7;color:var(--muted)'>No items in album.</div>";
+        return;
+      }
+
+      list.forEach((item, idx) => {
+        const card = document.createElement('button');
+        card.className = 'thumb';
+        card.setAttribute('aria-label', item.name || `Image ${idx+1}`);
+        card.setAttribute('data-index', idx);
+
+        const img = document.createElement('img');
+        img.src = item.url;
+        img.alt = item.name || `Photo ${idx+1}`;
+
+        const caption = document.createElement('div');
+        caption.className = 'caption';
+
+        const nameSpan = document.createElement('div');
+        nameSpan.className = 'name';
+        nameSpan.textContent = item.name || `Photo ${idx+1}`;
+
+        const idxSpan = document.createElement('div');
+        idxSpan.style.fontSize = '12px';
+        idxSpan.style.color = 'var(--muted)';
+        idxSpan.textContent = (idx + 1) + "/" + list.length;
+
+        caption.appendChild(nameSpan);
+        caption.appendChild(idxSpan);
+
+        card.appendChild(img);
+        card.appendChild(caption);
+
+        card.addEventListener('click', () => openModal(idx));
+
+        albumGrid.appendChild(card);
       });
     }
 
-    function onResize(){
-      const w = container.clientWidth, h = container.clientHeight;
-      camera.aspect = w/h; camera.updateProjectionMatrix();
-      renderer.setSize(w,h);
+    // Modal functions
+    function openModal(index){
+      currentIndex = index;
+      const item = person.list[index];
+      modalImage.src = item.url;
+      modalImage.alt = item.name || `Image ${index+1}`;
+      modalTitle.textContent = item.name || `Photo ${index+1}`;
+      modalMeta.textContent = `By: ${person.person_Name} • Item ${index+1} of ${person.list.length}`;
+      modal.classList.add('show');
+      modal.setAttribute('aria-hidden','false');
     }
 
-    function animate(){
-      requestAnimationFrame(animate);
-      // subtle breathing + parallax
-      group.rotation.y += 0.0008;
-      controls.update();
-      renderer.render(scene, camera);
+    function closeModalFn(){
+      modal.classList.remove('show');
+      modal.setAttribute('aria-hidden','true');
+      // clear src to free memory in some browsers
+      // keep it if you want quick next open
+      //modalImage.src = '';
     }
 
-    // Zoom overlay handlers (works for both)
-    function openZoom(src){
-      document.getElementById('zoom-img').src = src;
-      document.getElementById('zoom').style.display = 'flex';
+    function showPrev(){
+      currentIndex = (currentIndex - 1 + person.list.length) % person.list.length;
+      openModal(currentIndex);
     }
-    function closeZoom(){ document.getElementById('zoom').style.display = 'none'; }
+    function showNext(){
+      currentIndex = (currentIndex + 1) % person.list.length;
+      openModal(currentIndex);
+    }
 
-    // if any image fails, fallback show placeholder
-    window.addEventListener('error', (e)=> { /* ignore resource load errors for now */ });
+    function downloadCurrent(){
+      const link = document.createElement('a');
+      link.href = person.list[currentIndex].url;
+      link.download = (person.list[currentIndex].name || `photo-${currentIndex+1}`).replace(/\s+/g,'-').toLowerCase() + ".jpg";
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+    }
 
+    // Keyboard support
+    window.addEventListener('keydown', (e) => {
+      if(modal.classList.contains('show')){
+        if(e.key === 'Escape') closeModalFn();
+        if(e.key === 'ArrowLeft') showPrev();
+        if(e.key === 'ArrowRight') showNext();
+      }
+    });
+
+    // Click outside to close
+    modal.addEventListener('click', (e) => {
+      if(e.target === modal) closeModalFn();
+    });
+
+    // Buttons
+    closeModal.addEventListener('click', closeModalFn);
+    prevBtn.addEventListener('click', showPrev);
+    nextBtn.addEventListener('click', showNext);
+    downloadBtn.addEventListener('click', downloadCurrent);
+
+    // Init
+    renderPerson(person);
+    renderAlbum(person.list);
+
+    // If you want to load data from server: fetch('/api/person').then(r=>r.json()).then(data => { person = data; renderPerson(person); renderAlbum(person.list); });
   </script>
 </body>
 </html>
